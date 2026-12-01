@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// In use now: the app saves its data here through /api/snapshot.
+model AppSnapshot {
+  id        Int      @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}
+
+// Target schema for moving off the snapshot. Not used by the app yet.
+
+model Office {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  divisions Division[]
+  users     User[]
+}
+
+model Division {
+  id       String @id @default(cuid())
+  name     String
+  office   Office @relation(fields: [officeId], references: [id])
+  officeId String
+  users    User[]
+
+  @@unique([officeId, name])
+}
+
+enum Role {
+  admin
+  records
+  head
+  action
+  staff
+}
+
+model User {
+  id         String    @id @default(cuid())
+  email      String    @unique
+  lastName   String
+  givenName  String
+  middleInit String    @default("")
+  suffix     String    @default("")
+  role       Role
+  active     Boolean   @default(true)
+  archived   Boolean   @default(false)
+  signature  String?
+  office     Office?   @relation(fields: [officeId], references: [id])
+  officeId   String?
+  division   Division? @relation(fields: [divisionId], references: [id])
+  divisionId String?
+}
+
+model Document {
+  id             String         @id @default(cuid())
+  trackingNo     String         @unique
+  title          String
+  type           String
+  origin         String
+  direction      String
+  flow           String
+  response       String
+  instructions   String         @default("")
+  priority       String
+  classification String
+  classPending   Boolean        @default(false)
+  sealed         Boolean        @default(false)
+  createdDate    DateTime
+  createdTime    String?
+  dueDate        DateTime?
+  notes          String         @default("")
+  status         String
+  originOffice   String
+  originDivision String         @default("")
+  archive        Json?
+  release        Json?
+  signature      Json?
+  steps          RoutingStep[]
+  history        HistoryEntry[]
+  files          Attachment[]
+}
+
+model RoutingStep {
+  id          String   @id @default(cuid())
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId  String
+  toOffice    String
+  toDivision  String   @default("")
+  toUserId    String?
+  fromOffice  String
+  fromUserId  String?
+  instruction String   @default("")
+  status      String
+  forwarded   Boolean  @default(false)
+  sentAt      DateTime
+  dueDate     DateTime?
+  parentId    String?
+  signature   String?
+}
+
+model HistoryEntry {
+  id         String   @id @default(cuid())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String
+  at         DateTime
+  by         String
+  text       String
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String
+  name       String
+  size       Int
+  mimeType   String
+  storageKey String?
+}
+
+model Template {
+  id     String @id @default(cuid())
+  userId String
+  name   String
+  data   Json
+}
